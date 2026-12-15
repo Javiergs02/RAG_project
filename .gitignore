@@ -1,26 +1,20 @@
-# Entornos virtuales y dependencias
+# Python
+__pycache__/
+*.py[cod]
 .venv/
 venv/
 env/
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
+.pytest_cache/
+.ruff_cache/
 
-# Variables de entorno y secretos
+# Environment variables and secrets
 .env
 
-# Base de datos vectorial y resultados (Evitar subir archivos pesados)
+# Local runtime data: vector store, feedback logs, test PDFs
+data/
 db_local/
 
-# Documentos crudos (Protección de copyright y peso)
-data/manuales/*.pdf
-data/manuales_sesion/
-
-# Registros de interacciones generados en ejecución
-data/logs/
-
-# Archivos temporales del sistema operativo
+# OS
 .DS_Store
 Thumbs.db
 *.log

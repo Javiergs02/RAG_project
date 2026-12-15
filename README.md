@@ -92,7 +92,7 @@ to generate embeddings for both documents and user queries.
 
 Instead of relying exclusively on keyword matching, the vector database performs similarity-based retrieval to identify chunks that are semantically related to the question.
 
-The current implementation retrieves the **top 3 most relevant chunks**.
+By default the system retrieves the **top 3 most relevant chunks** (configurable with `TOP_K`).
 
 ---
 
@@ -119,7 +119,7 @@ source → PDF filename
 page   → PDF page number
 ```
 
-Retrieved sources are returned alongside the generated answer, allowing users to identify which documents contributed to the response.
+Retrieved sources are returned alongside the generated answer as `(document, page)` pairs, allowing users to identify exactly which pages contributed to the response.
 
 ---
 
@@ -151,15 +151,15 @@ The current implementation is therefore designed around **single-session knowled
 
 Users can provide positive or negative feedback on generated responses.
 
-Interactions are stored in JSONL format:
+Interactions are appended to a JSONL log (`FEEDBACK_LOG_PATH`):
 
 ```json
 {
-  "timestamp": "...",
-  "pregunta": "...",
-  "respuesta": "...",
-  "fuentes": ["document.pdf"],
-  "valoracion": 1
+  "timestamp": "2026-01-01T12:00:00+00:00",
+  "question": "...",
+  "answer": "...",
+  "sources": [{"document": "document.pdf", "page": 12}],
+  "rating": 1
 }
 ```
 
@@ -169,9 +169,9 @@ This provides a foundation for analysing real interactions and identifying retri
 
 ### 📊 Evaluation
 
-The repository includes a dataset for offline evaluation of the RAG pipeline.
+The repository includes a question / ground-truth dataset for offline evaluation of the RAG pipeline (`evaluation/eval_dataset.json`).
 
-The evaluation framework is designed to measure aspects such as:
+The evaluation harness (planned, based on Ragas) is designed to measure aspects such as:
 
 * **Faithfulness**
 * **Answer Relevancy**
@@ -196,7 +196,6 @@ The evaluation dataset can be expanded as the system evolves, allowing different
 | Local Inference  | Ollama               | Local LLM serving                       |
 | Containerization | Docker               | Reproducible deployment                 |
 | Orchestration    | Docker Compose       | Multi-container application             |
-| Evaluation       | Ragas                | RAG evaluation                          |
 
 ---
 
@@ -275,66 +274,48 @@ The LLM does not directly search the vector database. The retrieval layer first 
 
 ```text
 RAG_project/
+├── backend/                    FastAPI service
+│   ├── app/
+│   │   ├── main.py             HTTP endpoints and error mapping
+│   │   ├── rag.py              RAG pipeline: index, retrieve, generate
+│   │   ├── ingestion.py        PDF text extraction and chunking
+│   │   ├── vector_store.py     ChromaDB storage and semantic search
+│   │   ├── generation.py       Prompt and Ollama client
+│   │   ├── feedback.py         JSONL feedback log
+│   │   ├── schemas.py          Request / response models
+│   │   └── config.py           Settings from environment variables
+│   ├── Dockerfile
+│   └── requirements.txt
 │
-├── data/
-│   ├── evaluacion/
-│   │   └── eval_dataset.json
-│   │
-│   ├── logs/
-│   │   └── interacciones.jsonl
-│   │
-│   ├── manuales/
-│   │   └── .gitkeep
-│   │
-│   └── manuales_sesion/
-│       └── ...
+├── frontend/                   Streamlit service
+│   ├── streamlit_app.py        Chat UI
+│   ├── api_client.py           HTTP client for the backend
+│   ├── Dockerfile
+│   └── requirements.txt
 │
-├── src/
-│   ├── api.py
-│   ├── app.py
-│   └── ingesta.py
+├── evaluation/
+│   └── eval_dataset.json       Questions with ground-truth answers
 │
-├── .dockerignore
-├── .gitignore
-├── Dockerfile
 ├── docker-compose.yml
-├── requirements.txt
+├── pyproject.toml              Ruff lint / format settings
 └── README.md
 ```
 
 ### Main Components
 
-#### `src/api.py`
+#### Backend (`backend/app/`)
 
-FastAPI backend responsible for:
+* **`main.py`** exposes the REST API (`/status`, `/upload`, `/query`, `/feedback`) and translates domain errors into HTTP responses. Interactive docs are served at `/docs`.
+* **`rag.py`** orchestrates the pipeline. `RAGService` indexes uploaded documents and answers questions by retrieving the top-k chunks and passing them to the LLM.
+* **`ingestion.py`** extracts the text of each PDF page with PyMuPDF and splits it into overlapping chunks tagged with file name and page number. PDFs are processed in memory; nothing is written to disk.
+* **`vector_store.py`** wraps ChromaDB: it replaces the session collection, embeds chunks with SentenceTransformers and runs similarity search.
+* **`generation.py`** builds the grounded prompt and calls Llama 3.2 through Ollama.
+* **`feedback.py`** appends user ratings to a JSONL log.
 
-* Document upload
-* Session knowledge-base creation
-* ChromaDB management
-* Semantic retrieval
-* Llama 3.2 inference
-* Source metadata handling
-* User feedback logging
+#### Frontend (`frontend/`)
 
-#### `src/ingesta.py`
-
-Document ingestion pipeline responsible for:
-
-* PDF text extraction
-* Text cleaning
-* Chunk generation
-* Metadata creation
-* Embedding configuration
-
-#### `src/app.py`
-
-Streamlit frontend responsible for:
-
-* PDF upload
-* Session status
-* Conversational interface
-* Source visualization
-* User feedback
+* **`streamlit_app.py`** handles PDF upload, session status, the chat interface, source display and feedback buttons.
+* **`api_client.py`** isolates all HTTP calls to the backend and turns failures into user-readable errors.
 
 ---
 
@@ -371,10 +352,7 @@ ChromaDB
 Each chunk is stored together with metadata:
 
 ```python
-{
-    "source": "document.pdf",
-    "page": 12
-}
+{"source": "document.pdf", "page": 12}
 ```
 
 This metadata is later used to identify the source of retrieved information.
@@ -387,10 +365,10 @@ For each user query:
 
 1. The question is converted into an embedding.
 2. ChromaDB performs similarity search against the stored document embeddings.
-3. The three most relevant chunks are retrieved.
+3. The `TOP_K` most relevant chunks (3 by default) are retrieved.
 4. The retrieved text is inserted into the LLM prompt.
 5. Llama 3.2 generates a response based on the supplied context.
-6. The associated document sources are returned to the frontend.
+6. The document and page of each retrieved chunk are returned to the frontend as sources.
 
 The system prompt explicitly instructs the model to avoid using information outside the retrieved context and to acknowledge when the available context does not contain the requested information.
 
@@ -440,14 +418,46 @@ The application exposes:
 
 ```text
 Streamlit → http://localhost:8501
-FastAPI   → http://localhost:8000
+FastAPI   → http://localhost:8000  (interactive API docs at /docs)
 ```
 
-Open the Streamlit interface:
+The first start downloads the embedding model, so the frontend waits until the backend reports healthy. The vector store, the feedback log and the model cache live in the `backend_data` Docker volume.
 
-```text
-http://localhost:8501
+### Configuration
+
+The backend reads its settings from environment variables:
+
+| Variable            | Default                  | Description                              |
+| ------------------- | ------------------------ | ---------------------------------------- |
+| `OLLAMA_HOST`       | `http://localhost:11434` | Ollama server URL                        |
+| `LLM_MODEL`         | `llama3.2`               | Ollama model used to answer              |
+| `EMBEDDING_MODEL`   | `all-MiniLM-L6-v2`       | SentenceTransformers embedding model     |
+| `CHUNK_SIZE`        | `1000`                   | Chunk length in characters               |
+| `CHUNK_OVERLAP`     | `200`                    | Overlap between consecutive chunks       |
+| `TOP_K`             | `3`                      | Chunks retrieved per question            |
+| `CHROMA_PATH`       | `data/chroma`            | ChromaDB persistence directory           |
+| `FEEDBACK_LOG_PATH` | `data/feedback.jsonl`    | Feedback log file                        |
+
+The frontend reads `API_URL` (default `http://localhost:8000`).
+
+### Local Development (without Docker)
+
+```bash
+# Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+
+# Frontend (in another terminal)
+cd frontend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run streamlit_app.py
 ```
+
+Code style is enforced with [Ruff](https://docs.astral.sh/ruff/): `ruff check . && ruff format --check .`
 
 ---
 
@@ -531,7 +541,7 @@ The current implementation is intentionally focused on a simple, understandable 
 Known limitations include:
 
 * Chunking is currently based on fixed character length rather than document structure or semantic boundaries.
-* Retrieval currently uses a fixed `top_k = 3`.
+* Retrieval uses a single fixed `top_k` for every question.
 * No reranking stage is currently implemented.
 * The evaluation dataset is still relatively small and should be expanded for more robust benchmarking.
 * The current session model replaces the previous document collection rather than providing persistent multi-user workspaces.
@@ -581,7 +591,6 @@ Retrieval + Reranking
 
 * Add automated tests.
 * Add structured application logging.
-* Add health checks and improved error handling.
 * Add authentication and user-specific workspaces.
 * Improve observability and latency monitoring.
 * Add CI/CD.
