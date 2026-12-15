@@ -1,0 +1,9 @@
+# torch is installed separately in the Dockerfile from the CPU-only index.
+chromadb==1.5.9
+fastapi==0.168.1
+ollama==0.6.5
+pydantic-settings==2.16.4
+pymupdf==2.2
+python-multipart==0.0.34
+sentence-transformers==6.3.0
+uvicorn==0.57.0

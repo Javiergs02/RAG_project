@@ -1,30 +1,32 @@
 services:
   api:
-    build: .
-    container_name: rag_backend
+    build: ./backend
     ports:
       - "8000:8000"
-    # ESTO ES LA CLAVE: Permite al contenedor ver tu Ollama local
+    environment:
+      # Ollama runs on the host machine, outside Docker.
+      OLLAMA_HOST: http://host.docker.internal:11434
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - .:/app 
-      # Actualizamos la ruta del volumen de Chroma a la nueva carpeta
-      - chroma_data:/app/db_local/chroma_data
-    # Le indicamos a uvicorn que busque api dentro de src/
-    command: uvicorn src.api:app --host 0.0.0.0 --port 8000 --reload
+      # Vector store, feedback log and embedding-model cache.
+      - backend_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/status')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   frontend:
-    build: .
-    container_name: rag_frontend
+    build: ./frontend
     ports:
       - "8501:8501"
-    volumes:
-      - .:/app
+    environment:
+      API_URL: http://api:8000
     depends_on:
-      - api
-    # Le indicamos a streamlit que el app.py está en src/
-    command: streamlit run src/app.py --server.port=8501 --server.address=0.0.0.0
+      api:
+        condition: service_healthy
 
 volumes:
-  chroma_data:
+  backend_data:
