@@ -302,8 +302,10 @@ RAG_project/
 ├── corpus/SOURCES.md           Licences and sources of the documents
 ├── scripts/download_corpus.py  Downloads and verifies the corpus
 ├── scripts/analyze_chunking.py Compares chunking strategies on the corpus
+├── scripts/evaluate_retrieval.py Hit rate / MRR of each chunking strategy
 ├── scripts/validate_eval_dataset.py  Checks every evidence quote against the PDFs
 ├── evaluation/
+│   ├── metrics.py              Hit rate and MRR (no LLM involved)
 │   ├── dataset.py              Typed loader with structural validation
 │   ├── eval_dataset.json       50 questions with ground truth and evidence pages
 │   └── tests/                  Dataset tests
