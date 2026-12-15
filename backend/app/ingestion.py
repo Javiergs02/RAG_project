@@ -41,22 +41,28 @@ def split_text(text: str, chunk_size: int, overlap: int) -> list[str]:
     return chunks
 
 
-def extract_chunks(pdf_bytes: bytes, filename: str, chunk_size: int, overlap: int) -> list[Chunk]:
-    """Extract the text of every page of a PDF and split it into chunks tagged with
-    the file name and page number."""
+def extract_pages(pdf_bytes: bytes, filename: str) -> list[tuple[int, str]]:
+    """Return ``(page_number, text)`` for every page of a PDF, with all runs of whitespace
+    (including line breaks) collapsed into single spaces. Blank pages give an empty text."""
     try:
         document = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     except pymupdf.FileDataError as exc:
         raise InvalidPDFError(filename) from exc
 
-    chunks = []
     with document:
-        for page_number, page in enumerate(document, start=1):
-            text = " ".join(page.get_text().split())
-            chunks.extend(
-                Chunk(text=piece, source=filename, page=page_number)
-                for piece in split_text(text, chunk_size, overlap)
-            )
+        return [
+            (page_number, " ".join(page.get_text().split()))
+            for page_number, page in enumerate(document, start=1)
+        ]
 
+
+def extract_chunks(pdf_bytes: bytes, filename: str, chunk_size: int, overlap: int) -> list[Chunk]:
+    """Extract the text of every page of a PDF and split it into chunks tagged with
+    the file name and page number."""
+    chunks = [
+        Chunk(text=piece, source=filename, page=page_number)
+        for page_number, text in extract_pages(pdf_bytes, filename)
+        for piece in split_text(text, chunk_size, overlap)
+    ]
     logger.info("Extracted %d chunks from %s", len(chunks), filename)
     return chunks
