@@ -298,6 +298,8 @@ RAG_project/
 │   └── requirements.txt
 │
 ├── .github/workflows/ci.yml    Lint and tests on every push
+├── corpus/SOURCES.md           Licences and sources of the documents
+├── scripts/download_corpus.py  Downloads and verifies the corpus
 ├── evaluation/
 │   └── eval_dataset.json       Questions with ground-truth answers
 │
@@ -471,6 +473,18 @@ ruff check . && ruff format --check .         # lint and formatting
 ```
 
 The tests need neither Ollama nor ChromaDB nor the embedding model: the API tests replace the RAG service with a fake one through FastAPI's dependency overrides, and the PDFs they need are generated in memory. The same checks run on every push and pull request in GitHub Actions (`.github/workflows/ci.yml`).
+
+---
+
+## Document Corpus
+
+The system is developed and evaluated on open-licence documentation: the KiCad 10.0 manuals (about 750 pages, GPL v3+ / CC BY 3.0+) and a short Spanish guide from INTEF (CC BY-SA 4.0). The PDFs are not stored in the repository; one command downloads them and verifies their SHA-256:
+
+```bash
+python scripts/download_corpus.py     # saves them in data/corpus/
+```
+
+Sources, licences and attributions are listed in [`corpus/SOURCES.md`](corpus/SOURCES.md).
 
 ---
 
