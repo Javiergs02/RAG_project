@@ -1,4 +1,4 @@
-# Lint and format settings shared by the backend and frontend (run `ruff check .` and `ruff format .`).
+# Lint (ruff) and test (pytest) settings shared by the backend and frontend.
 [tool.ruff]
 line-length = 100
 target-version = "py311"

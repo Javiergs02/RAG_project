@@ -1,5 +1,7 @@
 # Dynamic Multi-Document RAG Assistant
 
+[![CI](https://github.com/Javiergs02/RAG_project/actions/workflows/ci.yml/badge.svg)](https://github.com/Javiergs02/RAG_project/actions/workflows/ci.yml)
+
 A containerized **Retrieval-Augmented Generation (RAG)** system that allows users to upload one or more PDF documents, build a temporary semantic knowledge base, and interact with the documents through a conversational interface.
 
 The system combines **semantic vector retrieval** with a locally hosted **Llama 3.2** model to generate responses grounded in the uploaded documentation. Retrieved sources are preserved at document and page level to improve answer traceability.
@@ -284,8 +286,10 @@ RAG_project/
 │   │   ├── feedback.py         JSONL feedback log
 │   │   ├── schemas.py          Request / response models
 │   │   └── config.py           Settings from environment variables
+│   ├── tests/                  pytest suite (ingestion, API)
 │   ├── Dockerfile
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── requirements-dev.txt    Test and lint tools
 │
 ├── frontend/                   Streamlit service
 │   ├── streamlit_app.py        Chat UI
@@ -293,11 +297,12 @@ RAG_project/
 │   ├── Dockerfile
 │   └── requirements.txt
 │
+├── .github/workflows/ci.yml    Lint and tests on every push
 ├── evaluation/
 │   └── eval_dataset.json       Questions with ground-truth answers
 │
 ├── docker-compose.yml
-├── pyproject.toml              Ruff lint / format settings
+├── pyproject.toml              Ruff and pytest settings
 └── README.md
 ```
 
@@ -457,7 +462,15 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-Code style is enforced with [Ruff](https://docs.astral.sh/ruff/): `ruff check . && ruff format --check .`
+### Tests and Code Quality
+
+```bash
+pip install -r backend/requirements-dev.txt   # from the repository root
+pytest                                        # unit and API tests
+ruff check . && ruff format --check .         # lint and formatting
+```
+
+The tests need neither Ollama nor ChromaDB nor the embedding model: the API tests replace the RAG service with a fake one through FastAPI's dependency overrides, and the PDFs they need are generated in memory. The same checks run on every push and pull request in GitHub Actions (`.github/workflows/ci.yml`).
 
 ---
 
@@ -589,11 +602,10 @@ Retrieval + Reranking
 
 ### Engineering
 
-* Add automated tests.
 * Add structured application logging.
 * Add authentication and user-specific workspaces.
 * Improve observability and latency monitoring.
-* Add CI/CD.
+* Add continuous deployment (CD) to AWS.
 
 ---
 
