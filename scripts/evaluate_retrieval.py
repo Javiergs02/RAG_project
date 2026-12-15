@@ -21,9 +21,12 @@ from evaluation.dataset import load_dataset
 from evaluation.metrics import first_relevant_rank, score
 
 from app.config import Settings
+from app.lexical import BM25Index, reciprocal_rank_fusion
 
 KS = (1, 3, 5, 10)
 MAX_K = max(KS)
+POOL = 100  # candidates each retriever contributes to the fusion
+MODES = ("dense", "bm25", "hybrid")
 
 
 def embed(model, texts: list[str]) -> np.ndarray:
@@ -34,6 +37,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--strategies", nargs="+", help="names to evaluate (default: all)")
     parser.add_argument("--misses", metavar="STRATEGY", help="list questions missed in the top 3")
+    parser.add_argument("--mode", choices=MODES, default="dense", help="retriever for --misses")
     args = parser.parse_args()
 
     if not CORPUS_DIR.is_dir():
@@ -65,7 +69,7 @@ def main() -> int:
     vectors = dict(zip((q.id for q in questions), query_vectors, strict=True))
     pages = load_pages(CORPUS_DIR)
 
-    rows = []
+    rows, top1_rows = [], []
     for strategy in strategies:
         locations, texts = [], []
         for document, page, text in pages:
@@ -74,19 +78,32 @@ def main() -> int:
                 texts.append(chunk)
         matrix = embed(model, texts)
 
-        ranks, top1 = {}, {}
+        bm25 = BM25Index(texts)
+        ranks = {mode: {} for mode in MODES}
+        top1 = {}
         for q in questions:
             similarities = matrix @ vectors[q.id]
-            order = np.argsort(-similarities)[:MAX_K]
-            top1[q.id] = float(similarities[order[0]])
-            if q.answerable:
-                relevant = {(p.document, p.page) for p in q.relevant}
-                ranks[q.id] = first_relevant_rank([locations[i] for i in order], relevant)
+            dense = np.argsort(-similarities)[:POOL].tolist()
+            top1[q.id] = float(similarities[dense[0]])
+            if not q.answerable:
+                continue
+            relevant = {(p.document, p.page) for p in q.relevant}
+            rankings = {
+                "dense": dense,
+                "bm25": bm25.search(q.question, POOL),
+                "hybrid": reciprocal_rank_fusion([dense, bm25.search(q.question, POOL)]),
+            }
+            for mode, order in rankings.items():
+                found = [locations[i] for i in order[:MAX_K]]
+                ranks[mode][q.id] = first_relevant_rank(found, relevant)
 
-        scores = score([ranks[q.id] for q in answerable], KS)
         answerable_top1 = np.mean([top1[q.id] for q in answerable])
         unanswerable_top1 = np.mean([top1[q.id] for q in unanswerable])
-        rows.append((strategy.name, len(texts), scores, answerable_top1, unanswerable_top1))
+        for mode in MODES:
+            scores = score([ranks[mode][q.id] for q in answerable], KS)
+            rows.append((f"{strategy.name}/{mode}", len(texts), scores))
+        top1_rows.append((strategy.name, answerable_top1, unanswerable_top1))
+        ranks = ranks[args.mode]
 
         if args.misses == strategy.name:
             print(f"Questions with no relevant chunk in the top 3 for '{strategy.name}':")
@@ -96,15 +113,16 @@ def main() -> int:
                     print(f"  {q.id} rank={ranks[q.id]}  {q.question}  [{where}]")
             print()
 
-    header = "strategy".ljust(11) + "chunks".rjust(7)
+    header = "retriever".ljust(18) + "chunks".rjust(7)
     header += "".join(f"hit@{k}".rjust(8) for k in KS) + f"{'MRR@' + str(MAX_K):>9}"
-    header += "  top1 sim (answerable / unanswerable)"
     print(f"{len(answerable)} answerable questions, {len(unanswerable)} unanswerable\n")
     print(header)
-    for name, chunks, s, ans, unans in rows:
-        line = name.ljust(11) + f"{chunks:>7}"
-        line += "".join(f"{s.hit_rates[k]:>8.1%}" for k in KS) + f"{s.mrr:>9.3f}"
-        print(line + f"  {ans:.3f} / {unans:.3f}")
+    for name, chunks, s in rows:
+        line = name.ljust(18) + f"{chunks:>7}"
+        print(line + "".join(f"{s.hit_rates[k]:>8.1%}" for k in KS) + f"{s.mrr:>9.3f}")
+    print("\nmean top-1 cosine similarity (answerable / unanswerable):")
+    for name, ans, unans in top1_rows:
+        print(f"  {name:<11} {ans:.3f} / {unans:.3f}")
     return 0
 
 

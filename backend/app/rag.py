@@ -26,6 +26,7 @@ class RAGService:
             path=settings.chroma_path,
             collection_name=settings.collection_name,
             embedding_model=settings.embedding_model,
+            hybrid=settings.hybrid_search,
         )
         self._generator = AnswerGenerator(host=settings.ollama_host, model=settings.llm_model)
 

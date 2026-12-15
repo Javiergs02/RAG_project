@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     # Retrieval and generation
     top_k: int = 3
+    hybrid_search: bool = True  # fuse semantic and BM25 keyword rankings
     llm_model: str = "llama3.2"
     ollama_host: str = "http://localhost:11434"
 

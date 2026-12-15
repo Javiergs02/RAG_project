@@ -94,7 +94,7 @@ to generate embeddings for both documents and user queries.
 
 Instead of relying exclusively on keyword matching, the vector database performs similarity-based retrieval to identify chunks that are semantically related to the question.
 
-By default the system retrieves the **top 3 most relevant chunks** (configurable with `TOP_K`).
+By default the system retrieves the **top 3 most relevant chunks** (configurable with `TOP_K`). Retrieval is **hybrid**: the semantic ranking from ChromaDB is fused with a BM25 keyword ranking using Reciprocal Rank Fusion (disable with `HYBRID_SEARCH=false`). On the 45 answerable evaluation questions this raised hit@3 from 77.8 % to 84.4 % and MRR from 0.678 to 0.757.
 
 ---
 
@@ -282,7 +282,8 @@ RAG_project/
 │   │   ├── rag.py              RAG pipeline: index, retrieve, generate
 │   │   ├── ingestion.py        PDF text extraction and fixed-size chunking
 │   │   ├── chunking.py         Sentence- and token-aware chunking strategies
-│   │   ├── vector_store.py     ChromaDB storage and semantic search
+│   │   ├── lexical.py          BM25 keyword search and rank fusion (RRF)
+│   │   ├── vector_store.py     ChromaDB storage and hybrid search
 │   │   ├── generation.py       Prompt and Ollama client
 │   │   ├── feedback.py         JSONL feedback log
 │   │   ├── schemas.py          Request / response models
@@ -323,7 +324,7 @@ RAG_project/
 * **`rag.py`** orchestrates the pipeline. `RAGService` indexes uploaded documents and answers questions by retrieving the top-k chunks and passing them to the LLM.
 * **`ingestion.py`** extracts the text of each PDF page with PyMuPDF and splits it into overlapping chunks tagged with file name and page number. PDFs are processed in memory; nothing is written to disk.
 * **`chunking.py`** holds the alternative chunking strategies (whole sentences or words, budgeted in characters or tokens). They are compared with `scripts/analyze_chunking.py`; the production pipeline still uses the fixed-size chunker until the evaluation set decides.
-* **`vector_store.py`** wraps ChromaDB: it replaces the session collection, embeds chunks with SentenceTransformers and runs similarity search.
+* **`vector_store.py`** wraps ChromaDB: it replaces the session collection, embeds chunks with SentenceTransformers and runs the hybrid (semantic + BM25) search.
 * **`generation.py`** builds the grounded prompt and calls Llama 3.2 through Ollama.
 * **`feedback.py`** appends user ratings to a JSONL log.
 
@@ -450,6 +451,7 @@ The backend reads its settings from environment variables:
 | `CHUNK_SIZE`        | `1000`                   | Chunk length in characters               |
 | `CHUNK_OVERLAP`     | `200`                    | Overlap between consecutive chunks       |
 | `TOP_K`             | `3`                      | Chunks retrieved per question            |
+| `HYBRID_SEARCH`     | `true`                   | Fuse semantic and BM25 keyword rankings  |
 | `CHROMA_PATH`       | `data/chroma`            | ChromaDB persistence directory           |
 | `FEEDBACK_LOG_PATH` | `data/feedback.jsonl`    | Feedback log file                        |
 
