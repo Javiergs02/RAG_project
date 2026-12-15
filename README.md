@@ -171,7 +171,7 @@ This provides a foundation for analysing real interactions and identifying retri
 
 ### 📊 Evaluation
 
-The repository includes a question / ground-truth dataset for offline evaluation of the RAG pipeline (`evaluation/eval_dataset.json`).
+The repository includes 50 questions about the KiCad manuals (45 answerable, 5 unanswerable to test refusal) for offline evaluation (`evaluation/eval_dataset.json`). Each answerable question stores a ground-truth answer and the relevant `(document, page)` pairs with a literal evidence quote, so retrieval can be scored without an LLM. `PYTHONPATH=backend:. python scripts/validate_eval_dataset.py` verifies that every quote really appears on its page of the downloaded corpus.
 
 The evaluation harness (planned, based on Ragas) is designed to measure aspects such as:
 
@@ -302,8 +302,11 @@ RAG_project/
 ├── corpus/SOURCES.md           Licences and sources of the documents
 ├── scripts/download_corpus.py  Downloads and verifies the corpus
 ├── scripts/analyze_chunking.py Compares chunking strategies on the corpus
+├── scripts/validate_eval_dataset.py  Checks every evidence quote against the PDFs
 ├── evaluation/
-│   └── eval_dataset.json       Questions with ground-truth answers
+│   ├── dataset.py              Typed loader with structural validation
+│   ├── eval_dataset.json       50 questions with ground truth and evidence pages
+│   └── tests/                  Dataset tests
 │
 ├── docker-compose.yml
 ├── pyproject.toml              Ruff and pytest settings

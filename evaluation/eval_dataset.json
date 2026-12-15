@@ -1,14 +1,662 @@
 [
   {
-    "question": "¿Qué precauciones de temperatura debo tener con el simulador?",
-    "ground_truth": "El simulador no debe superar los 40°C ni bajar de 4°C. No debe almacenarse a menos de -15°C y se apagará automáticamente si la batería excede los 60°C."
+    "id": "q01",
+    "question": "In what order do you work when designing a PCB in KiCad, and what must the schematic pass before the design moves to the board editor?",
+    "ground_truth": "You draw the schematic first (choosing footprints along the way). Once it is complete and has passed the electrical rules check (ERC), its information is transferred to the board editor and layout begins.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 8,
+        "evidence": "When the schematic is complete and the design has passed an electrical rules check (ERC), the design information in the schematic is transferred to the board editor and layout begins."
+      }
+    ]
   },
   {
-    "question": "¿Cómo se cambia la dentadura superior del SimMan Essential?",
-    "ground_truth": "Se debe cambiar por el juego de dientes duros incluido en el sistema SimMan Essential, consultando la sección específica de cambio de dentadura."
+    "id": "q02",
+    "question": "Which file extensions does KiCad use for a project, its schematic and its board?",
+    "ground_truth": ".kicad_pro for the project, .kicad_sch for the schematic and .kicad_pcb for the board.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 13,
+        "evidence": "There is a project file with the extension .kicad_pro , a schematic file with the extension .kicad_sch , and a board file with the extension .kicad_pcb ."
+      },
+      {
+        "document": "kicad.pdf",
+        "page": 12,
+        "evidence": "example.kicad_pro KiCad project file. example.kicad_sch Main schematic file. example.kicad_pcb Printed circuit board file."
+      }
+    ]
   },
   {
-    "question": "¿Cuál es la dosis recomendada de paracetamol para el simulador?",
-    "ground_truth": "No encuentro información suficiente en los manuales proporcionados."
+    "id": "q03",
+    "question": "KiCad moves my mouse cursor to the center of the screen every time I zoom. How do I stop that?",
+    "ground_truth": "Disable the 'Center and Warp Cursor on Zoom' feature in the Mouse and Touchpad preferences (Preferences > Preferences > Mouse and Touchpad).",
+    "type": "howto",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 15,
+        "evidence": "If the default zoom behavior is uncomfortable, disable the feature in the Mouse and Touchpad preferences."
+      }
+    ]
+  },
+  {
+    "id": "q04",
+    "question": "Which direction do I drag a selection box to also select objects that are only partly inside it?",
+    "ground_truth": "Drag from right to left. Dragging from left to right only selects objects entirely enclosed by the selection box.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 18,
+        "evidence": "dragging from left-to-right selects objects that are entirely enclosed by the selection box, while dragging right-to-left also selects objects that are partially enclosed by the selection box"
+      }
+    ]
+  },
+  {
+    "id": "q05",
+    "question": "What is the Selection Filter in the PCB editor for?",
+    "ground_truth": "It enables and disables the selection of the different types of PCB objects, which is useful to select specific items in a crowded layout.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 26,
+        "evidence": "the Selection Filter, which enables and disables selection of various types of PCB objects. This is useful to select specific items in a crowded layout."
+      }
+    ]
+  },
+  {
+    "id": "q06",
+    "question": "In the tutorial, what track width is the Default net class changed to, and what was it before?",
+    "ground_truth": "The Default net class track width is increased from 0.2 mm to 0.4 mm.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 30,
+        "evidence": "Increase the Default net class’s Track Width from 0.2 mm to 0.4 mm"
+      }
+    ]
+  },
+  {
+    "id": "q07",
+    "question": "Where should bypass capacitors be placed relative to the IC they serve?",
+    "ground_truth": "Close to the power pins of the associated IC.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 34,
+        "evidence": "Bypass capacitors should be close to the power pins of the associated IC"
+      }
+    ]
+  },
+  {
+    "id": "q08",
+    "question": "Why are copper zones often used for ground and power connections instead of plain tracks?",
+    "ground_truth": "Because they provide a lower impedance connection than tracks.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 38,
+        "evidence": "Zones are often used for ground and power connections because they provide a lower impedance connection than tracks."
+      }
+    ]
+  },
+  {
+    "id": "q09",
+    "question": "After intentionally moving the resistor onto the GND zone in the tutorial, how many violations does DRC report?",
+    "ground_truth": "Six violations: for each of the two pads of R1 there are three (a pad-to-zone clearance violation, a through-hole-to-zone clearance violation, and a solder mask opening exposing the copper of two different nets).",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 41,
+        "evidence": "DRC reports 6 violations: for each pad of R1"
+      }
+    ]
+  },
+  {
+    "id": "q10",
+    "question": "What grid must symbol pins be placed on, and what happens to pins that are off-grid?",
+    "ground_truth": "Symbol pins must be on a 50 mil (1.27 mm) grid. Pins that are not aligned to it cannot connect to wires in the schematic.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 49,
+        "evidence": "symbol pins must always be placed on a 50 mil (1.27 mm) grid. Pins which are not aligned to a 50 mil grid will not be able to connect to wires in the schematic."
+      }
+    ]
+  },
+  {
+    "id": "q11",
+    "question": "What are footprint filters on a symbol used for?",
+    "ground_truth": "They hide footprints that are incompatible with the symbol. For example, the 74HC00 symbol only shows the applicable DIP and SO14 footprints in the assign footprints tool.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "getting_started_in_kicad.pdf",
+        "page": 60,
+        "evidence": "Symbols can also specify footprint filters, which can be used to hide footprints that are incompatible with the symbol."
+      }
+    ]
+  },
+  {
+    "id": "q12",
+    "question": "Can an older version of KiCad open a design saved with a newer version?",
+    "ground_truth": "In general no: files created or modified by one version of KiCad cannot be opened by older versions, so keep backups of projects when testing a new release.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 8,
+        "evidence": "In general, files created or modified by one version of KiCad cannot be opened by older versions of KiCad."
+      }
+    ]
+  },
+  {
+    "id": "q13",
+    "question": "Which tools can be launched from the KiCad project manager?",
+    "ground_truth": "The Schematic Editor, Symbol Editor, PCB Editor, Footprint Editor, Gerber Viewer, Image Converter, Calculator Tools, Drawing Sheet Editor and the Plugin and Content Manager.",
+    "type": "list",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 9,
+        "evidence": "launches the other KiCad tools: the Schematic Editor the Symbol Editor the PCB Editor the Footprint Editor the Gerber Viewer the Image Converter the Calculator Tools the Drawing Sheet Editor the Plugin and Content Manager"
+      }
+    ]
+  },
+  {
+    "id": "q14",
+    "question": "Which other EDA tools can KiCad import projects from?",
+    "ground_truth": "Altium Designer, CADSTAR, Eagle 6.x or newer, EasyEDA (JLCEDA) Standard and Pro, PADS and gEDA / Lepton EDA.",
+    "type": "list",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 12,
+        "evidence": "Altium Designer .PrjPcb CADSTAR archive format .csa , .cpa Eagle 6.x or newer (XML format) .sch , .brd"
+      }
+    ]
+  },
+  {
+    "id": "q15",
+    "question": "What is a .kicad_symdir?",
+    "ground_truth": "A folder used as an unpacked symbol library: the folder is the library and it contains individual .kicad_sym symbol files. The name is only a convention; any folder name can be used.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 20,
+        "evidence": ".kicad_symdir Schematic symbol library folder. The folder itself is the library, and contains individual .kicad_sym symbol files."
+      }
+    ]
+  },
+  {
+    "id": "q16",
+    "question": "Which KiCad files do not need to be distributed with a project or kept under version control?",
+    "ground_truth": "The fp-info-cache footprint library cache and the .kicad_prl file with local project settings.",
+    "type": "list",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 21,
+        "evidence": "Cache to speed up loading of footprint libraries. Does not need to be distributed with the project or put under version control."
+      }
+    ]
+  },
+  {
+    "id": "q17",
+    "question": "What size and format should a project template's icon have?",
+    "ground_truth": "A 64 x 64 pixel PNG image named icon.png, stored in the template's meta folder.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 34,
+        "evidence": "The icon should be a 64 x 64 pixel PNG image."
+      }
+    ]
+  },
+  {
+    "id": "q18",
+    "question": "Which project manager action opens the project directory in the system file explorer?",
+    "ground_truth": "Browse Project Files.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 55,
+        "evidence": "Browse Project Files Open project directory in file explorer"
+      }
+    ]
+  },
+  {
+    "id": "q19",
+    "question": "Besides drawing a circuit, what is a KiCad schematic used for?",
+    "ground_truth": "Validating the design with the Electrical Rules Check, automatically generating a bill of materials, generating a netlist for simulators such as SPICE, and defining the circuit to transfer to the PCB layout.",
+    "type": "list",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 12,
+        "evidence": "Validating against a set of rules (Electrical Rules Check) to detect errors and omissions. Automatically generating a bill of materials. Generating a netlist for simulation software such as SPICE."
+      }
+    ]
+  },
+  {
+    "id": "q20",
+    "question": "How do I export a table to a CSV file?",
+    "ground_truth": "Right click the table or one of its cells and click Export Table to CSV.",
+    "type": "howto",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 63,
+        "evidence": "You can export a table from KiCad into a CSV file by right clicking a table or table cell and clicking Export Table to CSV"
+      },
+      {
+        "document": "pcbnew.pdf",
+        "page": 121,
+        "evidence": "You can export a table from KiCad into a CSV file by right clicking a table or table cell and clicking Export Table to CSV"
+      }
+    ]
+  },
+  {
+    "id": "q21",
+    "question": "What does the 'DXF default units' option do when importing vector graphics?",
+    "ground_truth": "It sets the default unit for DXF files that do not specify units. It has no effect when importing other file types.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 69,
+        "evidence": "DXF default units sets the default unit for DXF files with unspecified units. It has no effect when not importing DXF files."
+      },
+      {
+        "document": "pcbnew.pdf",
+        "page": 118,
+        "evidence": "DXF default units sets the default unit for DXF files with unspecified units. It has no effect when not importing DXF files."
+      }
+    ]
+  },
+  {
+    "id": "q22",
+    "question": "Can I reuse the setup of an existing schematic in a new one?",
+    "ground_truth": "Yes. In the Schematic Setup dialog use Import Settings from Another Project, choose the .kicad_sch file, and select which settings to import (formatting, annotation, field name templates, BOM presets, violation severities...).",
+    "type": "howto",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 87,
+        "evidence": "You can import some or all of the schematic setup from an existing schematic."
+      }
+    ]
+  },
+  {
+    "id": "q23",
+    "question": "Do I still need to export a netlist file to transfer a schematic to the PCB editor?",
+    "ground_truth": "No. Update PCB from Schematic is the preferred way to transfer the design and a netlist file is no longer necessary.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 133,
+        "evidence": "It is no longer necessary to use a netlist file."
+      },
+      {
+        "document": "pcbnew.pdf",
+        "page": 17,
+        "evidence": "It is no longer necessary to use a netlist file."
+      },
+      {
+        "document": "pcbnew.pdf",
+        "page": 150,
+        "evidence": "It is no longer necessary to use a netlist file."
+      }
+    ]
+  },
+  {
+    "id": "q24",
+    "question": "When plotting all the pages of a schematic, how does PDF output differ from the other formats?",
+    "ground_truth": "The other formats generate one file per page, but PDF output puts each schematic page as a separate page of a single PDF file.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 142,
+        "evidence": "One file is generated for each page, except for PDF output, which plots each schematic page as a separate page in a single PDF file."
+      }
+    ]
+  },
+  {
+    "id": "q25",
+    "question": "How does the Symbol Fields Table show the cells that differ from the default variant?",
+    "ground_truth": "They are highlighted with a colored background: yellow in light themes and gold in dark themes.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 160,
+        "evidence": "Cells that differ from the default variant are highlighted with a colored background (yellow in light themes, gold in dark themes)."
+      }
+    ]
+  },
+  {
+    "id": "q26",
+    "question": "If I edit a symbol from my schematic in the Symbol Editor, does that change the library copy?",
+    "ground_truth": "No. Editing and saving the schematic copy of a symbol only updates that symbol in the schematic. It does not update other copies in the schematic nor the original library copy.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 175,
+        "evidence": "Editing and saving the schematic copy of a symbol will only update that symbol in the schematic; it will not update other copies of that symbol in the schematic, and it will not change the original library copy of the symbol."
+      }
+    ]
+  },
+  {
+    "id": "q27",
+    "question": "How does KiCad match a symbol's pins to the pads of its footprint?",
+    "ground_truth": "By number: each pin's number must match the corresponding pad number in the footprint.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 182,
+        "evidence": "pins are matched to pads by number, so each pin’s number must match the corresponding pad number in the footprint."
+      }
+    ]
+  },
+  {
+    "id": "q28",
+    "question": "What electrical type should the hidden pins of an exploded pin stack usually have?",
+    "ground_truth": "Passive, so that ERC can check connections to the stack without conflicts between its pins. This matters especially for Power Input pins, because invisible Power Input pins act like global labels.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 187,
+        "evidence": "The top pin can be set to the most appropriate electrical type, but the other pins should usually be set to the Passive electrical type."
+      }
+    ]
+  },
+  {
+    "id": "q29",
+    "question": "Which SpaceMouse settings control how fast the view rotates and pans?",
+    "ground_truth": "The Rotation speed and Pan speed settings in the SpaceMouse preferences.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "kicad.pdf",
+        "page": 47,
+        "evidence": "Rotation speed and Pan speed control how quickly to rotate and pan in response to a SpaceMouse input."
+      }
+    ]
+  },
+  {
+    "id": "q30",
+    "question": "If I update a design block in the library, do the instances already placed in my schematic change?",
+    "ground_truth": "No. Placed instances are independent copies. To bring one up to date, delete it and place the updated design block again.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 214,
+        "evidence": "Updating a design block in the library does not automatically update previously placed instances of that design block."
+      }
+    ]
+  },
+  {
+    "id": "q31",
+    "question": "Under what conditions does KiCad automatically infer a simulation model for a component?",
+    "ground_truth": "When the symbol has exactly two pins and its reference designator begins with R, L or C. The inferred model is ideal, and the user only needs to set the Value field.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 218,
+        "evidence": "The symbol has exactly two pins, The reference designator begins with R , L or C ."
+      }
+    ]
+  },
+  {
+    "id": "q32",
+    "question": "What is the minimum number of runs in the simulator's Multi Run tuning mode?",
+    "ground_truth": "Two runs, because the minimum and maximum values of the tuning range are always included.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "eeschema.pdf",
+        "page": 246,
+        "evidence": "The minimum is two runs, as the minimum and maximum values of the tuning range are always included."
+      }
+    ]
+  },
+  {
+    "id": "q33",
+    "question": "Where does KiCad 10 store my custom hotkeys on Linux?",
+    "ground_truth": "In ~/.config/kicad/10.0/user.hotkeys.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 9,
+        "evidence": "Linux: ~/.config/kicad/10.0/user.hotkeys"
+      },
+      {
+        "document": "eeschema.pdf",
+        "page": 8,
+        "evidence": "Linux: ~/.config/kicad/10.0/user.hotkeys"
+      }
+    ]
+  },
+  {
+    "id": "q34",
+    "question": "Are footprints already placed on a board updated automatically when the library footprint changes?",
+    "ground_truth": "No. KiCad embeds a copy of the library footprint in the board, and library changes are synced manually so the board does not change unexpectedly.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 62,
+        "evidence": "Footprints that have been added to the board are not automatically updated when the library changes."
+      }
+    ]
+  },
+  {
+    "id": "q35",
+    "question": "How can I quickly flip between the board and library versions of a footprint in the comparison tool?",
+    "ground_truth": "Press the A/B button (or use its hotkey) to toggle back and forth between the board and library versions.",
+    "type": "howto",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 66,
+        "evidence": "You can press the A/B button, or use the hotkey, to quickly toggle back and forth between the board and library versions."
+      }
+    ]
+  },
+  {
+    "id": "q36",
+    "question": "How do I turn an existing graphic shape, such as a circle, into a zone?",
+    "ground_truth": "Right click the shape and choose Create from Selection > Create Zone from Selection.",
+    "type": "howto",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 69,
+        "evidence": "To convert a shape to a zone, right click the shape, then select Create from Selection"
+      }
+    ]
+  },
+  {
+    "id": "q37",
+    "question": "Why might the length tuner not work on a net that looks like a simple point-to-point connection?",
+    "ground_truth": "Leftover stub tracks can turn it into a branched topology. The length tuner only supports point-to-point nets and stops at a branch.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 99,
+        "evidence": "These can turn what appears to be a point-to-point net into a branched topology, which will prevent length tuning from working as expected."
+      }
+    ]
+  },
+  {
+    "id": "q38",
+    "question": "What board stackup information affects the propagation delay calculations used for time-domain tuning?",
+    "ground_truth": "The physical distances between copper layers (which determine via heights) and the dielectric properties of each layer (which affect propagation velocity).",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 101,
+        "evidence": "The stackup defines the physical distances between copper layers, which determines via heights, and the dielectric properties of each layer, which affect propagation velocity calculations."
+      }
+    ]
+  },
+  {
+    "id": "q39",
+    "question": "When bulk-editing the properties of filtered objects, which text properties can be modified?",
+    "ground_truth": "Font, text width, text height, text thickness (KiCad font only), emphasis (bold and italic), orientation (keep upright) and alignment (center on footprint).",
+    "type": "list",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 131,
+        "evidence": "Text properties that can be modified are font, text width, text height, text thickness (KiCad font only), emphasis (bold and italic), orientation (keep upright), and alignment (center on footprint)."
+      }
+    ]
+  },
+  {
+    "id": "q40",
+    "question": "What triggers a board edge clearance violation in DRC?",
+    "ground_truth": "The distance between a copper object and the board edge being smaller than the configured copper to edge clearance. Oval holes also count as board edges.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 167,
+        "evidence": "This violation occurs when the distance between a copper object and the board edge is smaller than the configured copper to edge clearance for those items."
+      }
+    ]
+  },
+  {
+    "id": "q41",
+    "question": "How are oval holes represented in an Excellon drill file by default, and when should the alternate drill mode be used?",
+    "ground_truth": "By default a route command is used, which is correct for most manufacturers. Use the alternate drill mode only if your manufacturer requests it.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 200,
+        "evidence": "When not enabled, a route command is used to represent oval holes."
+      }
+    ]
+  },
+  {
+    "id": "q42",
+    "question": "What are component placement files used for?",
+    "ground_truth": "They list each footprint with its center position and orientation and are usually used to program pick-and-place machines. A manufacturer may require them for fully assembled PCBs.",
+    "type": "concept",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 202,
+        "evidence": "These files are usually used for programming pick-and-place machines, and may be required by your manufacturer if you are ordering fully-assembled PCBs."
+      }
+    ]
+  },
+  {
+    "id": "q43",
+    "question": "How much extra metal thickness does the 3D model exporter add to each pad?",
+    "ground_truth": "0.005 mm. It can be avoided by exporting with kicad-cli and the --no-extra-pad-thickness option.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 211,
+        "evidence": "0.005mm of additional metal thickness is added by the exporter to each pad."
+      }
+    ]
+  },
+  {
+    "id": "q44",
+    "question": "What file extensions do footprint library folders and footprint files use?",
+    "ground_truth": "Footprint library folders usually end in .pretty, and each footprint is a .kicad_mod file inside its library folder.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 222,
+        "evidence": "Each library is a folder (usually ending in .pretty ) containing a .kicad_mod file for each footprint in the library."
+      },
+      {
+        "document": "kicad.pdf",
+        "page": 21,
+        "evidence": ".pretty Footprint library folders. The folder itself is the library. .kicad_mod Footprint files, containing one footprint description each."
+      }
+    ]
+  },
+  {
+    "id": "q45",
+    "question": "If I set the solder mask expansion to 0.1 mm, how much wider than the pad is the mask opening?",
+    "ground_truth": "0.2 mm wider along a given axis, because the aperture is inflated by 0.1 mm on every side of the pad.",
+    "type": "fact",
+    "relevant": [
+      {
+        "document": "pcbnew.pdf",
+        "page": 247,
+        "evidence": "the solder mask opening will be 0.2mm wider than the pad when measured along a given axis"
+      },
+      {
+        "document": "pcbnew.pdf",
+        "page": 236,
+        "evidence": "the solder mask opening will be 0.2mm wider than the pad when measured along a given axis"
+      }
+    ]
+  },
+  {
+    "id": "q46",
+    "question": "Can I program an Arduino board directly from KiCad?",
+    "ground_truth": "The manuals do not contain this information.",
+    "type": "unanswerable",
+    "relevant": []
+  },
+  {
+    "id": "q47",
+    "question": "Is there an Android app to view KiCad schematics?",
+    "ground_truth": "The manuals do not contain this information.",
+    "type": "unanswerable",
+    "relevant": []
+  },
+  {
+    "id": "q48",
+    "question": "How much does a KiCad subscription cost?",
+    "ground_truth": "The manuals do not contain this information.",
+    "type": "unanswerable",
+    "relevant": []
+  },
+  {
+    "id": "q49",
+    "question": "Which PCB manufacturer is cheaper, PCBWay or OSH Park?",
+    "ground_truth": "The manuals do not contain this information.",
+    "type": "unanswerable",
+    "relevant": []
+  },
+  {
+    "id": "q50",
+    "question": "What is the capital of Australia?",
+    "ground_truth": "The manuals do not contain this information.",
+    "type": "unanswerable",
+    "relevant": []
   }
 ]

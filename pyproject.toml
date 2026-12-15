@@ -8,5 +8,5 @@ src = ["backend", "frontend"]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "N"]
 
 [tool.pytest.ini_options]
-testpaths = ["backend/tests"]
-pythonpath = ["backend"]  # lets tests do `from app.ingestion import ...`
+testpaths = ["backend/tests", "evaluation/tests"]
+pythonpath = ["backend", "."]  # lets tests do `from app.ingestion import ...`
