@@ -1,42 +1,50 @@
-"""Measure how well a chunking strategy cuts the document corpus.
+"""Compare chunking strategies on the document corpus.
 
 Usage (from the repository root, with the backend dependencies installed):
 
     python scripts/download_corpus.py
-    PYTHONPATH=backend python scripts/analyze_chunking.py
+    PYTHONPATH=backend python scripts/analyze_chunking.py                  # comparison table
+    PYTHONPATH=backend python scripts/analyze_chunking.py --examples clean # sample bad chunks
 
-It splits every page of the English corpus with the chunker used by the backend and reports
-how often chunks start or end in the middle of a word, how many are too short or are mostly
-numbers or dot leaders (tables of contents, indexes), and how much page boilerplate repeats.
+For each strategy it reports how chunks are cut (mid-word, sentence boundaries), their content
+quality (table-of-contents leaders, mostly numbers), and how they fit the embedding model (token
+limit, redundancy from overlap). These numbers say how *clean* the chunks are, not whether
+retrieval improves: that is measured with the evaluation set.
 """
 
+import argparse
 import random
 import re
 import statistics
 import sys
-import time
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
+from app.chunking import (
+    chunk_by_sentences,
+    chunk_by_words,
+    count_characters,
+    remove_dot_leaders,
+)
 from app.config import Settings
 from app.ingestion import extract_pages, split_text
 
 CORPUS_DIR = Path("data/corpus/en")
-CHUNK_SIZE = 1000
-OVERLAP = 200
+CHUNK_CHARS, OVERLAP_CHARS = 1000, 200  # current production setting
+CHUNK_TOKENS, OVERLAP_TOKENS = 200, 40  # about the same size, below MiniLM's 256-token limit
 SHORT_CHUNK_CHARS = 250  # about two sentences: too little to answer a question on its own
 LOW_TEXT_RATIO = 0.6  # letters / non-space characters below this: tables, numbers, symbols
-DOT_LEADERS = re.compile(r"\.{4,}|(?:\. ){4,}")  # "Chapter 1 ........ 12" in tables of contents
-BOILERPLATE_PREFIX_CHARS = 40
-
-# A chunking strategy turns the text of one page into pieces of that text.
-Chunker = Callable[[str], list[str]]
+DOT_LEADERS = re.compile(r"\.{4,}|(?:\. ){4,}")
 
 
-def baseline_chunker(page_text: str) -> list[str]:
-    return split_text(page_text, CHUNK_SIZE, OVERLAP)
+@dataclass(frozen=True)
+class Strategy:
+    name: str
+    description: str
+    prepare: Callable[[str], str]  # cleaning applied to each page before chunking
+    chunk: Callable[[str], list[str]]
 
 
 @dataclass(frozen=True)
@@ -54,15 +62,13 @@ class Piece:
         return self.start + len(self.text)
 
     def starts_mid_word(self) -> bool:
-        before = self.page_text[self.start - 1 : self.start]
-        return before.isalnum() and self.text[0].isalnum()
+        return self.page_text[self.start - 1 : self.start].isalnum() and self.text[0].isalnum()
 
     def ends_mid_word(self) -> bool:
-        after = self.page_text[self.end : self.end + 1]
-        return after.isalnum() and self.text[-1].isalnum()
+        return self.page_text[self.end : self.end + 1].isalnum() and self.text[-1].isalnum()
 
     def starts_sentence(self) -> bool:
-        return self.start == 0 or self.page_text[max(self.start - 2, 0) : self.start][-2:] in (
+        return self.start == 0 or self.page_text[max(self.start - 2, 0) : self.start] in (
             ". ",
             "! ",
             "? ",
@@ -74,6 +80,35 @@ class Piece:
     def letter_ratio(self) -> float:
         visible = [char for char in self.text if not char.isspace()]
         return sum(char.isalpha() for char in visible) / len(visible) if visible else 0.0
+
+
+def build_strategies(count_tokens: Callable[[list[str]], list[int]]) -> list[Strategy]:
+    def fixed(text: str) -> list[str]:
+        return split_text(text, CHUNK_CHARS, OVERLAP_CHARS)
+
+    by_words = partial(
+        chunk_by_words, measure=count_tokens, max_size=CHUNK_TOKENS, overlap_size=OVERLAP_TOKENS
+    )
+    sentences_chars = partial(
+        chunk_by_sentences,
+        measure=count_characters,
+        max_size=CHUNK_CHARS,
+        overlap_size=OVERLAP_CHARS,
+    )
+    sentences_tokens = partial(
+        chunk_by_sentences, measure=count_tokens, max_size=CHUNK_TOKENS, overlap_size=OVERLAP_TOKENS
+    )
+    return [
+        Strategy("current", "fixed 1000-char windows (today)", str, fixed),
+        Strategy("clean", "current + dot leaders removed", remove_dot_leaders, fixed),
+        Strategy("words-tok", "whole words, 200-token budget", remove_dot_leaders, by_words),
+        Strategy(
+            "sent-char", "whole sentences, 1000-char budget", remove_dot_leaders, sentences_chars
+        ),
+        Strategy(
+            "sent-tok", "whole sentences, 200-token budget", remove_dot_leaders, sentences_tokens
+        ),
+    ]
 
 
 def locate(page_text: str, chunks: list[str]) -> list[int]:
@@ -88,133 +123,126 @@ def locate(page_text: str, chunks: list[str]) -> list[int]:
     return starts
 
 
-def collect_pieces(corpus_dir: Path, chunker: Chunker) -> tuple[list[Piece], list[tuple[str, str]]]:
-    """Chunk every PDF of ``corpus_dir``. Return the pieces and every (document, page text)."""
-    pieces, pages = [], []
-    for pdf_path in sorted(corpus_dir.glob("*.pdf")):
-        for page_number, page_text in extract_pages(pdf_path.read_bytes(), pdf_path.name):
-            pages.append((pdf_path.name, page_text))
-            chunks = chunker(page_text)
-            for chunk, start in zip(chunks, locate(page_text, chunks), strict=True):
-                pieces.append(Piece(chunk, page_text, start, pdf_path.name, page_number))
-    return pieces, pages
+def collect(strategy: Strategy, pages: list[tuple[str, int, str]]) -> tuple[list[Piece], list[str]]:
+    """Chunk every page. Return the pieces and the prepared (cleaned) page texts."""
+    pieces, prepared = [], []
+    for document, page_number, raw_text in pages:
+        page_text = strategy.prepare(raw_text)
+        prepared.append(page_text)
+        chunks = strategy.chunk(page_text)
+        for chunk, start in zip(chunks, locate(page_text, chunks), strict=True):
+            pieces.append(Piece(chunk, page_text, start, document, page_number))
+    return pieces, prepared
 
 
-def row(label: str, count: int, total: int) -> None:
-    print(f"  {label:<34}{100 * count / total:5.1f} %  ({count:,})")
+def load_pages(corpus_dir: Path) -> list[tuple[str, int, str]]:
+    return [
+        (pdf.name, number, text)
+        for pdf in sorted(corpus_dir.glob("*.pdf"))
+        for number, text in extract_pages(pdf.read_bytes(), pdf.name)
+    ]
 
 
-def report(pieces: list[Piece], pages: list[tuple[str, str]]) -> None:
+def measure(strategy: Strategy, pages, tokenizer, limit: int) -> dict[str, str]:
+    pieces, prepared = collect(strategy, pages)
     total = len(pieces)
-    lengths = [len(piece.text) for piece in pieces]
-    non_empty = [text for _, text in pages if text]
-    blank_pages = len(pages) - len(non_empty)
 
-    print(
-        f"Documents: {len({document for document, _ in pages})}   pages: {len(pages):,} "
-        f"({blank_pages} without text)   characters: {sum(map(len, non_empty)):,}"
-    )
-    print(
-        f"Chunks:    {total:,}   length mean {statistics.mean(lengths):.0f}, "
-        f"median {statistics.median(lengths):.0f}, min {min(lengths)}, max {max(lengths)}"
-    )
+    def share(count: int) -> str:
+        return f"{100 * count / total:.1f}%"
 
-    print("\nWhere chunks are cut")
-    row("start in the middle of a word", sum(p.starts_mid_word() for p in pieces), total)
-    row("end in the middle of a word", sum(p.ends_mid_word() for p in pieces), total)
-    row("start at the start of a sentence", sum(p.starts_sentence() for p in pieces), total)
-    row("end at the end of a sentence", sum(p.ends_sentence() for p in pieces), total)
-
-    print("\nContent quality")
-    row(
-        f"shorter than {SHORT_CHUNK_CHARS} characters",
-        sum(len(p.text) < SHORT_CHUNK_CHARS for p in pieces),
-        total,
-    )
-    row("mostly numbers or symbols", sum(p.letter_ratio() < LOW_TEXT_RATIO for p in pieces), total)
-    row(
-        "contain dot leaders (contents)",
-        sum(bool(DOT_LEADERS.search(p.text)) for p in pieces),
-        total,
-    )
-
-    prefixes = Counter(text[:BOILERPLATE_PREFIX_CHARS] for text in non_empty)
-    print(f"\nMost repeated page openings (first {BOILERPLATE_PREFIX_CHARS} characters of a page)")
-    for prefix, count in prefixes.most_common(3):
-        print(f"  {count:4d} pages  {prefix!r}")
+    # +2 for the [CLS] and [SEP] tokens the model adds, which count against its limit.
+    tokens = [len(ids) + 2 for ids in tokenizer([p.text for p in pieces])["input_ids"]]
+    corpus_tokens = sum(len(ids) for ids in tokenizer([t for t in prepared if t])["input_ids"])
+    ignored = sum(max(count - limit, 0) for count in tokens)
+    return {
+        "chunks": f"{total:,}",
+        "mean tokens per chunk": f"{statistics.mean(tokens):.0f}",
+        "start mid-word": share(sum(p.starts_mid_word() for p in pieces)),
+        "end mid-word": share(sum(p.ends_mid_word() for p in pieces)),
+        "start at sentence start": share(sum(p.starts_sentence() for p in pieces)),
+        "end at sentence end": share(sum(p.ends_sentence() for p in pieces)),
+        f"shorter than {SHORT_CHUNK_CHARS} chars": share(
+            sum(len(p.text) < SHORT_CHUNK_CHARS for p in pieces)
+        ),
+        "dot leaders (contents)": share(sum(bool(DOT_LEADERS.search(p.text)) for p in pieces)),
+        "mostly numbers/symbols": share(sum(p.letter_ratio() < LOW_TEXT_RATIO for p in pieces)),
+        f"over {limit} tokens": share(sum(count > limit for count in tokens)),
+        "tokens never seen": f"{100 * ignored / sum(tokens):.1f}%",
+        "redundancy (indexed/corpus)": f"{sum(tokens) / corpus_tokens:.2f}x",
+    }
 
 
-def embedding_report(pieces: list[Piece]) -> None:
-    """How the chunks fit the embedding model: its token limit and the time to index them."""
-    from sentence_transformers import SentenceTransformer  # slow import, only needed here
-
-    model = SentenceTransformer(Settings().embedding_model)
-    limit = model.max_seq_length
-    texts = [piece.text for piece in pieces]
-    token_counts = [len(ids) for ids in model.tokenizer(texts, truncation=False)["input_ids"]]
-    ignored = sum(max(count - limit, 0) for count in token_counts)
-
-    print(
-        f"\nEmbedding model: {Settings().embedding_model} (reads at most {limit} tokens per text)"
-    )
-    print(
-        f"  tokens per chunk: mean {statistics.mean(token_counts):.0f}, "
-        f"median {statistics.median(token_counts):.0f}, max {max(token_counts)}"
-    )
-    row(
-        f"chunks longer than {limit} tokens",
-        sum(count > limit for count in token_counts),
-        len(texts),
-    )
-    print(f"  tokens the model never sees:      {100 * ignored / sum(token_counts):5.1f} %")
-
-    sample = random.Random(0).sample(texts, min(100, len(texts)))
-    started = time.perf_counter()
-    model.encode(sample, batch_size=32)
-    per_chunk = (time.perf_counter() - started) / len(sample)
-    print(
-        f"  estimated indexing time:          {per_chunk * len(texts) / 60:5.1f} min (this machine)"
-    )
+def print_table(strategies: list[Strategy], results: list[dict[str, str]]) -> None:
+    labels = list(results[0])
+    width = max(len(label) for label in labels) + 2
+    column = max(len(s.name) for s in strategies) + 2
+    print(" " * width + "".join(s.name.rjust(column) for s in strategies))
+    for label in labels:
+        print(label.ljust(width) + "".join(result[label].rjust(column) for result in results))
+    print()
+    for strategy in strategies:
+        print(f"  {strategy.name:<{column - 1}} {strategy.description}")
 
 
-def show_examples(pieces: list[Piece], title: str, selected: list[Piece], count: int = 3) -> None:
-    print(f"\n--- {title}  ({len(selected):,} found)")
-    for piece in random.Random(0).sample(selected, min(count, len(selected))):
-        flat = (
-            piece.text
-            if len(piece.text) <= 260
-            else f"{piece.text[:130]} [...] {piece.text[-110:]}"
-        )
-        print(f"  {piece.document} p.{piece.page}: {flat!r}")
+def show_examples(strategy: Strategy, pages) -> None:
+    pieces, _ = collect(strategy, pages)
+    groups = {
+        "cut in the middle of a word at both ends": [
+            p for p in pieces if p.starts_mid_word() and p.ends_mid_word()
+        ],
+        "dot leaders (contents pages)": [p for p in pieces if DOT_LEADERS.search(p.text)],
+        "mostly numbers or symbols": [p for p in pieces if p.letter_ratio() < LOW_TEXT_RATIO],
+        "very short": [p for p in pieces if len(p.text) < SHORT_CHUNK_CHARS],
+    }
+    for title, selected in groups.items():
+        print(f"\n--- {title}  ({len(selected):,} found)")
+        for piece in random.Random(0).sample(selected, min(3, len(selected))):
+            text = piece.text
+            shown = text if len(text) <= 260 else f"{text[:130]} [...] {text[-110:]}"
+            print(f"  {piece.document} p.{piece.page}: {shown!r}")
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument(
+        "--examples", metavar="STRATEGY", help="show sample chunks for one strategy"
+    )
+    args = parser.parse_args()
+
     if not CORPUS_DIR.is_dir():
         print(f"{CORPUS_DIR} not found. Run: python scripts/download_corpus.py", file=sys.stderr)
         return 1
-    pieces, pages = collect_pieces(CORPUS_DIR, baseline_chunker)
-    report(pieces, pages)
-    embedding_report(pieces)
-    show_examples(
-        pieces,
-        "cut in the middle of a word at both ends",
-        [p for p in pieces if p.starts_mid_word() and p.ends_mid_word()],
+
+    from sentence_transformers import SentenceTransformer  # slow import, only needed here
+
+    model = SentenceTransformer(Settings().embedding_model)
+    limit = model.max_seq_length  # read it first: it is derived from the tokenizer setting below
+    tokenizer = model.tokenizer
+    tokenizer.model_max_length = 10**9  # we count tokens on purpose; silence the length warning
+
+    def count_tokens(units: list[str]) -> list[int]:
+        return [len(ids) for ids in tokenizer(units, add_special_tokens=False)["input_ids"]]
+
+    strategies = build_strategies(count_tokens)
+    pages = load_pages(CORPUS_DIR)
+    print(
+        f"{len({d for d, _, _ in pages})} documents, {len(pages):,} pages, "
+        f"{sum(len(t) for _, _, t in pages):,} characters. "
+        f"Embedding model: {Settings().embedding_model} (limit {limit} tokens)\n"
     )
-    show_examples(
-        pieces,
-        "table of contents or index (dot leaders)",
-        [p for p in pieces if DOT_LEADERS.search(p.text)],
-    )
-    show_examples(
-        pieces,
-        "mostly numbers or symbols",
-        [p for p in pieces if p.letter_ratio() < LOW_TEXT_RATIO and not DOT_LEADERS.search(p.text)],
-    )
-    show_examples(
-        pieces,
-        "very short (page tails)",
-        [p for p in pieces if len(p.text) < SHORT_CHUNK_CHARS],
-    )
+
+    if args.examples:
+        chosen = {s.name: s for s in strategies}.get(args.examples)
+        if chosen is None:
+            print(
+                f"unknown strategy; choose one of: {[s.name for s in strategies]}", file=sys.stderr
+            )
+            return 1
+        show_examples(chosen, pages)
+        return 0
+
+    results = [measure(s, pages, tokenizer, limit) for s in strategies]
+    print_table(strategies, results)
     return 0
 
 

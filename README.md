@@ -280,7 +280,8 @@ RAG_project/
 │   ├── app/
 │   │   ├── main.py             HTTP endpoints and error mapping
 │   │   ├── rag.py              RAG pipeline: index, retrieve, generate
-│   │   ├── ingestion.py        PDF text extraction and chunking
+│   │   ├── ingestion.py        PDF text extraction and fixed-size chunking
+│   │   ├── chunking.py         Sentence- and token-aware chunking strategies
 │   │   ├── vector_store.py     ChromaDB storage and semantic search
 │   │   ├── generation.py       Prompt and Ollama client
 │   │   ├── feedback.py         JSONL feedback log
@@ -300,6 +301,7 @@ RAG_project/
 ├── .github/workflows/ci.yml    Lint and tests on every push
 ├── corpus/SOURCES.md           Licences and sources of the documents
 ├── scripts/download_corpus.py  Downloads and verifies the corpus
+├── scripts/analyze_chunking.py Compares chunking strategies on the corpus
 ├── evaluation/
 │   └── eval_dataset.json       Questions with ground-truth answers
 │
@@ -315,6 +317,7 @@ RAG_project/
 * **`main.py`** exposes the REST API (`/status`, `/upload`, `/query`, `/feedback`) and translates domain errors into HTTP responses. Interactive docs are served at `/docs`.
 * **`rag.py`** orchestrates the pipeline. `RAGService` indexes uploaded documents and answers questions by retrieving the top-k chunks and passing them to the LLM.
 * **`ingestion.py`** extracts the text of each PDF page with PyMuPDF and splits it into overlapping chunks tagged with file name and page number. PDFs are processed in memory; nothing is written to disk.
+* **`chunking.py`** holds the alternative chunking strategies (whole sentences or words, budgeted in characters or tokens). They are compared with `scripts/analyze_chunking.py`; the production pipeline still uses the fixed-size chunker until the evaluation set decides.
 * **`vector_store.py`** wraps ChromaDB: it replaces the session collection, embeds chunks with SentenceTransformers and runs similarity search.
 * **`generation.py`** builds the grounded prompt and calls Llama 3.2 through Ollama.
 * **`feedback.py`** appends user ratings to a JSONL log.
