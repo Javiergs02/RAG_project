@@ -91,3 +91,22 @@ def load_dataset(path: Path = DEFAULT_PATH) -> list[Question]:
         if duplicates:
             raise DatasetError(f"duplicate {field}: {sorted(duplicates)}")
     return questions
+
+
+OUT_OF_SCOPE_PATH = Path(__file__).with_name("out_of_scope.json")
+
+
+def load_out_of_scope(path: Path = OUT_OF_SCOPE_PATH) -> list[str]:
+    """Questions the corpus cannot answer, used to calibrate the similarity threshold.
+    Unlike the main dataset they have no ground truth: the right behaviour is to decline."""
+    try:
+        questions = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DatasetError(f"cannot read {path}: {exc}") from exc
+    if not isinstance(questions, list) or not all(
+        isinstance(q, str) and q.strip() for q in questions
+    ):
+        raise DatasetError("out-of-scope file must be a list of non-empty strings")
+    if len(set(questions)) != len(questions):
+        raise DatasetError("duplicate out-of-scope questions")
+    return questions

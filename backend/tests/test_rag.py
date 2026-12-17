@@ -4,18 +4,20 @@ import pytest
 
 from app.config import Settings
 from app.ingestion import Chunk
-from app.rag import NoTextExtractedError, RAGService
+from app.rag import NO_INFORMATION_ANSWER, NoTextExtractedError, RAGService
 from app.reranker import Reranker
+from app.vector_store import SearchResult
 
 
 class FakeStore:
-    def __init__(self, chunks):
+    def __init__(self, chunks, similarity=0.9):
         self.chunks = chunks
+        self.similarity = similarity
         self.requested_k = None
 
     def search(self, query, k):
         self.requested_k = k
-        return self.chunks[:k]
+        return SearchResult(self.chunks[:k], self.similarity)
 
     def replace(self, chunks):
         self.chunks = list(chunks)
@@ -25,7 +27,10 @@ class FakeStore:
 
 
 class FakeGenerator:
+    calls = 0
+
     def generate(self, question, context):
+        self.calls += 1
         return "answer from " + ",".join(chunk.text for chunk in context)
 
 
@@ -52,19 +57,19 @@ def test_reranking_is_off_by_default():
 
 def test_without_reranker_the_store_order_is_kept():
     service, store = make(rerank=False)
-    assert [c.text for c in service.retrieve("q")] == ["text0", "text1"]
+    assert [c.text for c in service.retrieve("q").chunks] == ["text0", "text1"]
     assert store.requested_k == 2
 
 
 def test_reranker_chooses_among_the_candidates():
     service, store = make(rerank=True)
-    assert [c.text for c in service.retrieve("q")] == ["text4", "text3"]
+    assert [c.text for c in service.retrieve("q").chunks] == ["text4", "text3"]
     assert store.requested_k == 5  # candidates, not top_k
 
 
 def test_top_k_larger_than_candidates_still_returns_top_k():
     service, store = make(rerank=True, top_k=7, candidates=5)
-    assert len(service.retrieve("q")) == 7
+    assert len(service.retrieve("q").chunks) == 7
     assert store.requested_k == 7
 
 
@@ -88,3 +93,30 @@ def _blank_pdf() -> bytes:
     doc = pymupdf.open()
     doc.new_page()
     return doc.tobytes()
+
+
+def make_with_similarity(similarity, min_similarity=0.5):
+    settings = Settings(rerank=False, min_similarity=min_similarity)
+    generator = FakeGenerator()
+    store = FakeStore(CHUNKS, similarity)
+    return RAGService(settings, store=store, generator=generator), generator
+
+
+def test_unrelated_question_gets_a_fixed_reply_without_calling_the_llm():
+    service, generator = make_with_similarity(0.3)
+    answer = service.answer("capital of Australia?")
+    assert answer.text == NO_INFORMATION_ANSWER
+    assert answer.context == []
+    assert generator.calls == 0
+
+
+@pytest.mark.parametrize("similarity", [0.5, 0.9])
+def test_similarity_at_or_above_the_threshold_is_answered(similarity):
+    service, generator = make_with_similarity(similarity)
+    assert service.answer("q").context
+    assert generator.calls == 1
+
+
+def test_threshold_zero_disables_the_check():
+    service, _ = make_with_similarity(0.0, min_similarity=0.0)
+    assert service.answer("q").context

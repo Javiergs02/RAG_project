@@ -96,6 +96,8 @@ Instead of relying exclusively on keyword matching, the vector database performs
 
 By default the system retrieves the **top 3 most relevant chunks** (configurable with `TOP_K`). Retrieval is **hybrid**: the semantic ranking from ChromaDB is fused with a BM25 keyword ranking using Reciprocal Rank Fusion (disable with `HYBRID_SEARCH=false`). On the 45 answerable evaluation questions this raised hit@3 from 77.8 % to 84.4 % and MRR from 0.678 to 0.757. An optional cross-encoder reranker (`RERANK=true`) lifts hit@1 from 64.4 % to 68.9 % but leaves hit@3 unchanged and adds about 2 s per question on a CPU, so it is off by default.
 
+Questions the documents cannot answer are declined **before** calling the LLM: if the closest chunk has cosine similarity below `MIN_SIMILARITY`, the app replies that it found no relevant information and returns no sources. On the 45 answerable and 30 unanswerable questions of the evaluation set, the default 0.5 keeps 97.8 % of the answerable questions and declines 80 % of the unanswerable ones (`scripts/calibrate_threshold.py`). The value is tuned for `all-MiniLM-L6-v2` on the KiCad corpus and must be recalibrated if the embedding model changes. Near-domain questions ("How do I set up Git?") are the ones that still slip through.
+
 ---
 
 ### 🤖 Local LLM Inference
@@ -304,10 +306,12 @@ RAG_project/
 ├── corpus/SOURCES.md           Licences and sources of the documents
 ├── scripts/download_corpus.py  Downloads and verifies the corpus
 ├── scripts/analyze_chunking.py Compares chunking strategies on the corpus
+├── scripts/calibrate_threshold.py Picks the minimum-similarity threshold
 ├── scripts/evaluate_retrieval.py Hit rate / MRR of each chunking strategy
 ├── scripts/validate_eval_dataset.py  Checks every evidence quote against the PDFs
 ├── evaluation/
 │   ├── metrics.py              Hit rate and MRR (no LLM involved)
+│   ├── out_of_scope.json       25 unanswerable questions to calibrate the threshold
 │   ├── dataset.py              Typed loader with structural validation
 │   ├── eval_dataset.json       50 questions with ground truth and evidence pages
 │   └── tests/                  Dataset tests
@@ -452,6 +456,7 @@ The backend reads its settings from environment variables:
 | `CHUNK_SIZE`        | `1000`                   | Chunk length in characters               |
 | `CHUNK_OVERLAP`     | `200`                    | Overlap between consecutive chunks       |
 | `TOP_K`             | `3`                      | Chunks retrieved per question            |
+| `MIN_SIMILARITY`    | `0.5`                    | Below this top similarity the app declines to answer (0 disables) |
 | `HYBRID_SEARCH`     | `true`                   | Fuse semantic and BM25 keyword rankings  |
 | `RERANK`            | `false`                  | Reorder the best candidates with a cross-encoder (`RERANK_MODEL`, `RERANK_CANDIDATES`) |
 | `CHROMA_PATH`       | `data/chroma`            | ChromaDB persistence directory           |
@@ -581,6 +586,7 @@ Known limitations include:
 
 * Chunking is currently based on fixed character length rather than document structure or semantic boundaries.
 * Retrieval uses a single fixed `top_k` for every question.
+* The similarity threshold was calibrated on a small set (75 questions) and only on English technical manuals.
 * No reranking stage is currently implemented.
 * The evaluation dataset is still relatively small and should be expanded for more robust benchmarking.
 * The current session model replaces the previous document collection rather than providing persistent multi-user workspaces.

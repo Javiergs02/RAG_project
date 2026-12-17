@@ -21,6 +21,9 @@ class Settings(BaseSettings):
 
     # Retrieval and generation
     top_k: int = 3
+    # Questions whose closest chunk is less similar than this get a "no information" reply
+    # instead of an LLM answer. Tuned for all-MiniLM-L6-v2: recalibrate if the model changes.
+    min_similarity: float = 0.5
     hybrid_search: bool = True  # fuse semantic and BM25 keyword rankings
     rerank: bool = False  # reorder the best candidates with a cross-encoder (+~2 s per question)
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"

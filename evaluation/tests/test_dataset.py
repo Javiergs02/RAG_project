@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from evaluation.dataset import DEFAULT_PATH, DatasetError, load_dataset
+from evaluation.dataset import DEFAULT_PATH, DatasetError, load_dataset, load_out_of_scope
 
 KNOWN_DOCUMENTS = {
     "getting_started_in_kicad.pdf",
@@ -80,3 +80,22 @@ def test_duplicate_ids_and_questions_are_rejected(tmp_path):
         load_dataset(write(tmp_path, [valid_entry(), valid_entry(question="Other?")]))
     with pytest.raises(DatasetError):
         load_dataset(write(tmp_path, [valid_entry(), valid_entry(id="q02")]))
+
+
+def test_out_of_scope_questions_load_and_do_not_overlap_the_dataset():
+    out_of_scope = load_out_of_scope()
+    assert len(out_of_scope) >= 20
+    assert not set(out_of_scope) & {q.question for q in load_dataset()}
+
+
+@pytest.mark.parametrize("content", ["{}", '["ok", ""]', '["a", "a"]', "not json"])
+def test_invalid_out_of_scope_files_are_rejected(tmp_path, content):
+    path = tmp_path / "oos.json"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(DatasetError):
+        load_out_of_scope(path)
+
+
+def test_missing_out_of_scope_file_is_a_dataset_error(tmp_path):
+    with pytest.raises(DatasetError):
+        load_out_of_scope(tmp_path / "missing.json")

@@ -1,6 +1,7 @@
 """ChromaDB storage and semantic search over document chunks."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import chromadb
@@ -10,6 +11,12 @@ from app.ingestion import Chunk
 from app.lexical import BM25Index, reciprocal_rank_fusion
 
 CANDIDATES = 50  # results each retriever contributes before the rankings are fused
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    chunks: list[Chunk]  # best first
+    top_similarity: float  # cosine similarity of the closest chunk to the query (0 if none)
 
 
 class VectorStore:
@@ -68,17 +75,20 @@ class VectorStore:
             )
         self._load_keyword_index()
 
-    def search(self, query: str, k: int) -> list[Chunk]:
+    def search(self, query: str, k: int) -> SearchResult:
         """Return the ``k`` best chunks for ``query``, best first.
 
         Hybrid mode fuses the semantic ranking (Chroma) with the keyword ranking (BM25);
-        otherwise only the semantic ranking is used."""
+        otherwise only the semantic ranking is used. ``top_similarity`` is always the semantic
+        similarity of the closest chunk, whatever the final order, so it measures how related
+        the question is to the documents at all."""
         if not self._chunks:
-            return []
+            return SearchResult(chunks=[], top_similarity=0.0)
         pool = min(max(k, CANDIDATES), len(self._chunks))
         result = self._collection.query(query_texts=[query], n_results=pool)
         index_of = {chunk_id: i for i, chunk_id in enumerate(self._ids)}
         ranking = [index_of[chunk_id] for chunk_id in result["ids"][0]]
+        top_similarity = 1 - result["distances"][0][0]  # Chroma returns cosine *distance*
         if self._hybrid:
             ranking = reciprocal_rank_fusion([ranking, self._bm25.search(query, pool)])
-        return [self._chunks[i] for i in ranking[:k]]
+        return SearchResult([self._chunks[i] for i in ranking[:k]], top_similarity)

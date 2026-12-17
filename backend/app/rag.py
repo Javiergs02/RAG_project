@@ -7,7 +7,11 @@ from app.config import Settings
 from app.generation import AnswerGenerator
 from app.ingestion import Chunk, extract_chunks
 from app.reranker import Reranker
-from app.vector_store import VectorStore
+from app.vector_store import SearchResult, VectorStore
+
+NO_INFORMATION_ANSWER = (
+    "No he encontrado información relevante sobre esa pregunta en los documentos indexados."
+)
 
 
 class NoTextExtractedError(ValueError):
@@ -67,16 +71,20 @@ class RAGService:
         self._store.replace(chunks)
         return len(chunks)
 
-    def retrieve(self, question: str) -> list[Chunk]:
+    def retrieve(self, question: str) -> SearchResult:
         """The ``top_k`` chunks that best answer ``question``. With a reranker, the retrievers
         propose ``rerank_candidates`` chunks and the cross-encoder picks the best ``top_k``."""
         k = self._settings.top_k
         if self._reranker is None:
             return self._store.search(question, k=k)
-        candidates = self._store.search(question, k=max(k, self._settings.rerank_candidates))
-        order = self._reranker.rank(question, [chunk.text for chunk in candidates])
-        return [candidates[i] for i in order[:k]]
+        found = self._store.search(question, k=max(k, self._settings.rerank_candidates))
+        order = self._reranker.rank(question, [chunk.text for chunk in found.chunks])
+        return SearchResult([found.chunks[i] for i in order[:k]], found.top_similarity)
 
     def answer(self, question: str) -> Answer:
-        context = self.retrieve(question)
-        return Answer(text=self._generator.generate(question, context), context=context)
+        """Answer from the documents, or say so (without calling the LLM, and with no sources)
+        when nothing in them is similar enough to the question."""
+        found = self.retrieve(question)
+        if found.top_similarity < self._settings.min_similarity:
+            return Answer(text=NO_INFORMATION_ANSWER, context=[])
+        return Answer(text=self._generator.generate(question, found.chunks), context=found.chunks)
