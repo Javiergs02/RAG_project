@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # Retrieval and generation
     top_k: int = 3
     hybrid_search: bool = True  # fuse semantic and BM25 keyword rankings
+    rerank: bool = False  # reorder the best candidates with a cross-encoder (+~2 s per question)
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    rerank_candidates: int = 15  # chunks the cross-encoder reads per question (~2 s on a CPU)
     llm_model: str = "llama3.2"
     ollama_host: str = "http://localhost:11434"
 

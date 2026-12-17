@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from app.config import Settings
 from app.generation import AnswerGenerator
 from app.ingestion import Chunk, extract_chunks
+from app.reranker import Reranker
 from app.vector_store import VectorStore
 
 
@@ -20,15 +21,27 @@ class Answer:
 
 
 class RAGService:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        store: VectorStore | None = None,
+        generator: AnswerGenerator | None = None,
+        reranker: Reranker | None = None,
+    ) -> None:
+        """The collaborators are built from ``settings`` unless given (tests pass fakes)."""
         self._settings = settings
-        self._store = VectorStore(
+        self._store = store or VectorStore(
             path=settings.chroma_path,
             collection_name=settings.collection_name,
             embedding_model=settings.embedding_model,
             hybrid=settings.hybrid_search,
         )
-        self._generator = AnswerGenerator(host=settings.ollama_host, model=settings.llm_model)
+        self._generator = generator or AnswerGenerator(
+            host=settings.ollama_host, model=settings.llm_model
+        )
+        if reranker is None and settings.rerank:
+            reranker = Reranker(settings.rerank_model)
+        self._reranker = reranker
 
     @property
     def indexed_chunks(self) -> int:
@@ -54,6 +67,16 @@ class RAGService:
         self._store.replace(chunks)
         return len(chunks)
 
+    def retrieve(self, question: str) -> list[Chunk]:
+        """The ``top_k`` chunks that best answer ``question``. With a reranker, the retrievers
+        propose ``rerank_candidates`` chunks and the cross-encoder picks the best ``top_k``."""
+        k = self._settings.top_k
+        if self._reranker is None:
+            return self._store.search(question, k=k)
+        candidates = self._store.search(question, k=max(k, self._settings.rerank_candidates))
+        order = self._reranker.rank(question, [chunk.text for chunk in candidates])
+        return [candidates[i] for i in order[:k]]
+
     def answer(self, question: str) -> Answer:
-        context = self._store.search(question, k=self._settings.top_k)
+        context = self.retrieve(question)
         return Answer(text=self._generator.generate(question, context), context=context)

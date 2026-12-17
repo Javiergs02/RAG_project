@@ -94,7 +94,7 @@ to generate embeddings for both documents and user queries.
 
 Instead of relying exclusively on keyword matching, the vector database performs similarity-based retrieval to identify chunks that are semantically related to the question.
 
-By default the system retrieves the **top 3 most relevant chunks** (configurable with `TOP_K`). Retrieval is **hybrid**: the semantic ranking from ChromaDB is fused with a BM25 keyword ranking using Reciprocal Rank Fusion (disable with `HYBRID_SEARCH=false`). On the 45 answerable evaluation questions this raised hit@3 from 77.8 % to 84.4 % and MRR from 0.678 to 0.757.
+By default the system retrieves the **top 3 most relevant chunks** (configurable with `TOP_K`). Retrieval is **hybrid**: the semantic ranking from ChromaDB is fused with a BM25 keyword ranking using Reciprocal Rank Fusion (disable with `HYBRID_SEARCH=false`). On the 45 answerable evaluation questions this raised hit@3 from 77.8 % to 84.4 % and MRR from 0.678 to 0.757. An optional cross-encoder reranker (`RERANK=true`) lifts hit@1 from 64.4 % to 68.9 % but leaves hit@3 unchanged and adds about 2 s per question on a CPU, so it is off by default.
 
 ---
 
@@ -283,6 +283,7 @@ RAG_project/
 │   │   ├── ingestion.py        PDF text extraction and fixed-size chunking
 │   │   ├── chunking.py         Sentence- and token-aware chunking strategies
 │   │   ├── lexical.py          BM25 keyword search and rank fusion (RRF)
+│   │   ├── reranker.py         Cross-encoder reranking (optional)
 │   │   ├── vector_store.py     ChromaDB storage and hybrid search
 │   │   ├── generation.py       Prompt and Ollama client
 │   │   ├── feedback.py         JSONL feedback log
@@ -452,6 +453,7 @@ The backend reads its settings from environment variables:
 | `CHUNK_OVERLAP`     | `200`                    | Overlap between consecutive chunks       |
 | `TOP_K`             | `3`                      | Chunks retrieved per question            |
 | `HYBRID_SEARCH`     | `true`                   | Fuse semantic and BM25 keyword rankings  |
+| `RERANK`            | `false`                  | Reorder the best candidates with a cross-encoder (`RERANK_MODEL`, `RERANK_CANDIDATES`) |
 | `CHROMA_PATH`       | `data/chroma`            | ChromaDB persistence directory           |
 | `FEEDBACK_LOG_PATH` | `data/feedback.jsonl`    | Feedback log file                        |
 

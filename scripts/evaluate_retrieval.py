@@ -22,11 +22,15 @@ from evaluation.metrics import first_relevant_rank, score
 
 from app.config import Settings
 from app.lexical import BM25Index, reciprocal_rank_fusion
+from app.reranker import Reranker
+from app.vector_store import CANDIDATES
 
 KS = (1, 3, 5, 10)
 MAX_K = max(KS)
-POOL = 100  # candidates each retriever contributes to the fusion
-MODES = ("dense", "bm25", "hybrid")
+POOL = CANDIDATES  # same pool as production, so the numbers match the real pipeline
+RERANK_DEPTHS = (10, 15, 20, 30)  # hybrid candidates the cross-encoder reorders
+MODES = ("dense", "bm25", "hybrid", *(f"rerank@{d}" for d in RERANK_DEPTHS))
+RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
 def embed(model, texts: list[str]) -> np.ndarray:
@@ -62,6 +66,7 @@ def main() -> int:
         print("no matching strategy", file=sys.stderr)
         return 1
 
+    reranker = Reranker(RERANK_MODEL)
     questions = load_dataset()
     answerable = [q for q in questions if q.answerable]
     unanswerable = [q for q in questions if not q.answerable]
@@ -88,11 +93,13 @@ def main() -> int:
             if not q.answerable:
                 continue
             relevant = {(p.document, p.page) for p in q.relevant}
-            rankings = {
-                "dense": dense,
-                "bm25": bm25.search(q.question, POOL),
-                "hybrid": reciprocal_rank_fusion([dense, bm25.search(q.question, POOL)]),
-            }
+            keyword = bm25.search(q.question, POOL)
+            hybrid = reciprocal_rank_fusion([dense, keyword])
+            rankings = {"dense": dense, "bm25": keyword, "hybrid": hybrid}
+            for depth in RERANK_DEPTHS:
+                candidates = hybrid[:depth]
+                reordered = reranker.rank(q.question, [texts[i] for i in candidates])
+                rankings[f"rerank@{depth}"] = [candidates[i] for i in reordered]
             for mode, order in rankings.items():
                 found = [locations[i] for i in order[:MAX_K]]
                 ranks[mode][q.id] = first_relevant_rank(found, relevant)
@@ -113,12 +120,12 @@ def main() -> int:
                     print(f"  {q.id} rank={ranks[q.id]}  {q.question}  [{where}]")
             print()
 
-    header = "retriever".ljust(18) + "chunks".rjust(7)
+    header = "retriever".ljust(20) + "chunks".rjust(7)
     header += "".join(f"hit@{k}".rjust(8) for k in KS) + f"{'MRR@' + str(MAX_K):>9}"
     print(f"{len(answerable)} answerable questions, {len(unanswerable)} unanswerable\n")
     print(header)
     for name, chunks, s in rows:
-        line = name.ljust(18) + f"{chunks:>7}"
+        line = name.ljust(20) + f"{chunks:>7}"
         print(line + "".join(f"{s.hit_rates[k]:>8.1%}" for k in KS) + f"{s.mrr:>9.3f}")
     print("\nmean top-1 cosine similarity (answerable / unanswerable):")
     for name, ans, unans in top1_rows:
