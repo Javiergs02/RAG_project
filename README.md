@@ -491,6 +491,27 @@ ruff check . && ruff format --check .         # lint and formatting
 
 The tests need neither Ollama nor ChromaDB nor the embedding model: the API tests replace the RAG service with a fake one through FastAPI's dependency overrides, and the PDFs they need are generated in memory. The same checks run on every push and pull request in GitHub Actions (`.github/workflows/ci.yml`).
 
+### Evaluation Scripts
+
+The experiments run from the repository root, on any machine with Ollama. The corpus is not stored in git; download it first.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # or the CUDA build on a GPU machine
+pip install -r backend/requirements-eval.txt -r backend/requirements-dev.txt
+python scripts/download_corpus.py                                    # KiCad manuals, SHA-256 verified
+export PYTHONPATH=backend:.
+
+python scripts/evaluate_retrieval.py          # hit rate / MRR: dense, BM25, hybrid, reranked (~6 min on a laptop CPU)
+python scripts/calibrate_threshold.py         # similarity threshold for unanswerable questions
+
+ollama pull llama3.2 && ollama pull qwen2.5:7b
+python scripts/evaluate_ragas.py generate --limit 5            # answer questions with the pipeline
+python scripts/evaluate_ragas.py judge --judge-model qwen2.5:7b  # score them with RAGAS
+```
+
+RAGAS asks the judge model for structured JSON. A 3B model (`llama3.2`) produced a valid score for only 7 of 25 metric calls in a pilot and took almost 25 minutes for 5 questions, so use a 7B+ judge, ideally on a GPU.
+
 ---
 
 ## Document Corpus
